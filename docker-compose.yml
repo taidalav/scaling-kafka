@@ -16,23 +16,23 @@ services:
       timeout: 5s
       retries: 5
 
-  # elasticsearch: disabled - not using Elasticsearch for now
-  #   image: elasticsearch:8.14.0
-  #   container_name: autosparts-elasticsearch
-  #   environment:
-  #     - discovery.type=single-node
-  #     - xpack.security.enabled=false
-  #     - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
-  #   ports:
-  #     - "9200:9200"
-  #     - "9300:9300"
-  #   volumes:
-  #     - elasticsearch-data:/usr/share/elasticsearch/data
-  #   healthcheck:
-  #     test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qE '\"status\":\\s*\"(green|yellow)\"' || exit 1"]
-  #     interval: 10s
-  #     timeout: 5s
-  #     retries: 5
+  elasticsearch:
+    image: elasticsearch:8.14.0
+    container_name: autosparts-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qE '\"status\":\\s*\"(green|yellow)\"' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   kafka:
     image: confluentinc/cp-kafka:8.4.1
@@ -52,7 +52,6 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      # Default partitions for auto-created topics
       KAFKA_NUM_PARTITIONS: "3"
     healthcheck:
       test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
@@ -73,11 +72,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/autosparts
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
-      # SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200  # disabled - not using Elasticsearch
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
       - postgres
-      # - elasticsearch  # disabled - not using Elasticsearch
+      - elasticsearch
       - kafka
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/api/v1/autoparts"]
@@ -98,10 +97,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/autosparts
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
-      # SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200  # disabled - not using Elasticsearch
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
       - postgres
+      - elasticsearch
       - kafka
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/api/v1/autoparts"]
@@ -122,10 +122,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/autosparts
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
-      # SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200  # disabled - not using Elasticsearch
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
       - postgres
+      - elasticsearch
       - kafka
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/api/v1/autoparts"]
@@ -133,6 +134,29 @@ services:
       timeout: 5s
       retries: 5
 
+  search-service:
+    build:
+      context: ./search-service
+      dockerfile: Dockerfile
+      args:
+        - JAVA_VERSION=21
+    container_name: autosparts-search-service
+    ports:
+      - "8095:8095"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/autosparts
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      ELASTICSEARCH_URI: http://elasticsearch:9200
+    depends_on:
+      - postgres
+      - elasticsearch
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8095/graphql"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   postgres-data:
-  # elasticsearch-data:  # disabled - not using Elasticsearch
+  elasticsearch-data:
