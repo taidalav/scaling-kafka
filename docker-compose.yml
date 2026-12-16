@@ -136,7 +136,7 @@ services:
 
   search-service:
     build:
-      context: ./search-service
+      context: ../search-service
       dockerfile: Dockerfile
       args:
         - JAVA_VERSION=21
@@ -152,7 +152,7 @@ services:
       - postgres
       - elasticsearch
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8095/graphql"]
+      test: ["CMD", "wget", "-q", "-O", "-", "--post-data={\"query\":\"{__typename}\"}", "--header=Content-Type: application/json", "http://localhost:8095/graphql"]
       interval: 10s
       timeout: 5s
       retries: 5
